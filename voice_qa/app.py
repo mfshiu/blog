@@ -23,7 +23,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("語音提問助理")
-        self.geometry("900x720")
+        self.geometry("900x860")
         self.minsize(640, 520)
 
         self.kb = KnowledgeBase()
@@ -81,7 +81,7 @@ class App(tk.Tk):
         # 回答
         af = ttk.LabelFrame(self, text="回答")
         af.pack(fill="both", expand=True, **pad)
-        self.answer_box = ScrolledText(af, wrap="word", font=("Microsoft JhengHei", 12))
+        self.answer_box = ScrolledText(af, height=8, wrap="word", font=("Microsoft JhengHei", 12))
         self.answer_box.pack(fill="both", expand=True, **pad)
 
         # 參考來源
@@ -91,7 +91,27 @@ class App(tk.Tk):
         self.refs.pack(fill="x", **pad)
 
         self.status = tk.StringVar(value="請先選擇資料來源資料夾，或直接錄音。")
-        ttk.Label(self, textvariable=self.status, relief="sunken", anchor="w").pack(fill="x", side="bottom")
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", side="bottom")
+        self.progress = ttk.Progressbar(bar, mode="indeterminate", length=160)
+        self.progress.pack(side="right", padx=8, pady=2)
+        ttk.Label(bar, textvariable=self.status, relief="sunken", anchor="w").pack(
+            fill="x", side="left", expand=True)
+
+        lf = ttk.LabelFrame(self, text="處理訊息")
+        lf.pack(fill="x", side="bottom", **pad)
+        self.log_box = ScrolledText(lf, height=6, wrap="word", state="disabled",
+                                    font=("Menlo", 11), foreground="#444")
+        self.log_box.pack(fill="x", **pad)
+        self.log("程式已啟動。請選擇資料來源資料夾，或直接按「啟動錄音」。")
+
+    def log(self, msg: str):
+        """在「處理訊息」區加上一行附時間的訊息，並同步更新狀態列。"""
+        self.status.set(msg)
+        self.log_box.configure(state="normal")
+        self.log_box.insert("end", f"[{time.strftime('%H:%M:%S')}] {msg}\n")
+        self.log_box.see("end")
+        self.log_box.configure(state="disabled")
 
     def _refresh_buttons(self):
         rec = self.recorder.is_recording
@@ -118,7 +138,8 @@ class App(tk.Tk):
 
     def _run_bg(self, work, status_text):
         self.busy = True
-        self.status.set(status_text)
+        self.log(status_text)
+        self.progress.start(12)
         self._refresh_buttons()
 
         def runner():
@@ -141,10 +162,11 @@ class App(tk.Tk):
 
     def _done(self):
         self.busy = False
+        self.progress.stop()
         self._refresh_buttons()
 
     def _error(self, msg):
-        self.status.set("發生錯誤")
+        self.log(f"發生錯誤：{msg}")
         messagebox.showerror("錯誤", msg)
 
     # ---------- 1. 選擇資料夾 ----------
@@ -155,11 +177,13 @@ class App(tk.Tk):
         self.folder_var.set(folder)
 
         def work():
-            self.kb.load(folder, progress=lambda f: self._post(self.status.set, f"讀取中：{f}"))
+            self.kb.load(folder, progress=lambda f: self._post(self.log, f"讀取檔案：{f}"))
             msg = f"已載入 {len(self.kb.files)} 個檔案，共 {len(self.kb.chunks)} 個段落。"
             if self.kb.skipped:
                 msg += f"（略過 {len(self.kb.skipped)} 個無法讀取的檔案）"
-            self._post(self.status.set, msg)
+            self._post(self.log, msg)
+            for f in self.kb.skipped:
+                self._post(self.log, f"略過（太大或無法讀取）：{f}")
 
         self._run_bg(work, "讀取資料夾中…")
 
@@ -168,9 +192,11 @@ class App(tk.Tk):
         try:
             self.recorder.start()
         except Exception as e:  # noqa: BLE001
+            self.log(f"無法開啟麥克風：{e}")
             messagebox.showerror("錄音失敗", f"無法開啟麥克風：{e}")
             return
         self.rec_started = time.time()
+        self.log("開始錄音，請說出提問…")
         self._refresh_buttons()
 
     def stop_recording(self):
@@ -181,7 +207,7 @@ class App(tk.Tk):
             messagebox.showerror("錄音失敗", str(e))
             return
         self.has_audio = True
-        self.status.set(f"錄音完成（{secs:.1f} 秒）。")
+        self.log(f"錄音結束，共 {secs:.1f} 秒。")
         self._refresh_buttons()
         if self.auto_var.get():
             self.do_transcribe(then_answer=True)
@@ -193,9 +219,10 @@ class App(tk.Tk):
 
         def work():
             from transcriber import transcribe
-            text = transcribe(self.audio_path, model_size=model, language=lang)
+            text = transcribe(self.audio_path, model_size=model, language=lang,
+                              log=lambda m: self._post(self.log, m))
             self._post(self._set_question, text)
-            self._post(self.status.set, "轉譯完成。" if text else "沒有辨識到語音內容。")
+            self._post(self.log, "轉譯完成。" if text else "沒有辨識到語音內容，請再錄一次。")
             if then_answer and text:
                 self._post(self.do_answer)
 
@@ -214,7 +241,14 @@ class App(tk.Tk):
         if not self.kb.chunks and not messagebox.askyesno(
                 "沒有資料", "尚未載入任何資料檔案，仍要只用一般知識回答嗎？"):
             return
+        self.log("在資料中搜尋相關段落…")
         chunks = self.kb.search(q)
+        if chunks:
+            files = sorted({c.source for c in chunks})
+            self.log(f"找到 {len(chunks)} 個相關段落，來自：{'、'.join(files[:5])}"
+                     + ("…" if len(files) > 5 else ""))
+        else:
+            self.log("資料中沒有找到相關段落，將只用一般知識回答。")
         self.answer_box.delete("1.0", "end")
         self.refs.delete(0, "end")
         for c in chunks:
@@ -225,10 +259,10 @@ class App(tk.Tk):
             self.answer_box.see("end")
 
         def work():
-            answer(q, chunks, on_text=lambda t: self._post(append, t))
-            self._post(self.status.set, f"回答完成（參考 {len(chunks)} 個段落）。")
+            answer(q, chunks, on_text=lambda t: self._post(append, t),
+                   log=lambda m: self._post(self.log, m))
 
-        self._run_bg(work, f"整理回答中（找到 {len(chunks)} 個相關段落）…")
+        self._run_bg(work, "整理回答中…")
 
 
 if __name__ == "__main__":
