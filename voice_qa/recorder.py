@@ -5,7 +5,6 @@ import queue
 import threading
 
 import numpy as np
-import sounddevice as sd
 import soundfile as sf
 
 SAMPLE_RATE = 16000
@@ -31,6 +30,7 @@ class Recorder:
             return
         self._frames = []
         self._q = queue.Queue()
+        import sounddevice as sd  # 延後載入：缺少 PortAudio 時只影響錄音，不影響開啟視窗
         self._stream = sd.InputStream(
             samplerate=self.samplerate, channels=1, dtype="float32",
             callback=self._callback,
