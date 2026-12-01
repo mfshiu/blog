@@ -146,8 +146,11 @@ class App(tk.Tk):
         self.answer_box.tag_configure("title", font=("Microsoft JhengHei", 13, "bold"),
                                       foreground="#1a4f8b", spacing1=6, spacing3=4)
         self.answer_box.pack(fill="both", expand=True, **pad)
-        ttk.Button(af, text="清除回答（題號從 1 開始）", command=self.clear_answers).pack(
-            anchor="e", **pad)
+        abar = ttk.Frame(af)
+        abar.pack(fill="x")
+        ttk.Button(abar, text="清除回答（題號從 1 開始）", command=self.clear_answers).pack(
+            side="right", **pad)
+        ttk.Button(abar, text="複製全部答案", command=self.copy_answers).pack(side="right", **pad)
 
         # 參考來源
         rf = ttk.LabelFrame(self, text="參考的資料段落")
@@ -432,6 +435,17 @@ class App(tk.Tk):
                 self._post(self.log, f"處理這一題時發生錯誤：{type(e).__name__}: {e}")
             finally:
                 self._post(self._live_job_done)
+
+    def copy_answers(self):
+        """把回答區的所有題目與答案複製到剪貼簿。"""
+        text = self.answer_box.get("1.0", "end").strip()
+        if not text:
+            self.log("目前沒有可複製的答案。")
+            return
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.update()  # 確保剪貼簿內容在 macOS / Windows 上立即生效
+        self.log(f"已複製全部答案（共 {self.q_count} 題、{len(text)} 字）到剪貼簿，可直接貼上。")
 
     def clear_answers(self):
         self.answer_box.delete("1.0", "end")
