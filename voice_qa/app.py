@@ -30,6 +30,7 @@ class App(tk.Tk):
         self.recorder = Recorder()
         self.audio_path = os.path.join(tempfile.gettempdir(), "voice_qa_question.wav")
         self.has_audio = False
+        self.q_count = 0  # 題號
         self.busy = False
         self.ui_queue: queue.Queue = queue.Queue()
         self.rec_started = 0.0
@@ -82,7 +83,11 @@ class App(tk.Tk):
         af = ttk.LabelFrame(self, text="回答")
         af.pack(fill="both", expand=True, **pad)
         self.answer_box = ScrolledText(af, height=8, wrap="word", font=("Microsoft JhengHei", 12))
+        self.answer_box.tag_configure("title", font=("Microsoft JhengHei", 13, "bold"),
+                                      foreground="#1a4f8b", spacing1=6, spacing3=4)
         self.answer_box.pack(fill="both", expand=True, **pad)
+        ttk.Button(af, text="清除回答（題號從 1 開始）", command=self.clear_answers).pack(
+            anchor="e", **pad)
 
         # 參考來源
         rf = ttk.LabelFrame(self, text="參考的資料段落")
@@ -232,6 +237,12 @@ class App(tk.Tk):
         self.question.delete("1.0", "end")
         self.question.insert("1.0", text)
 
+    def clear_answers(self):
+        self.answer_box.delete("1.0", "end")
+        self.refs.delete(0, "end")
+        self.q_count = 0
+        self.log("已清除回答，題號重新從 1 開始。")
+
     # ---------- 5. 整理回答 ----------
     def do_answer(self):
         q = self.question.get("1.0", "end").strip()
@@ -249,7 +260,11 @@ class App(tk.Tk):
                      + ("…" if len(files) > 5 else ""))
         else:
             self.log("資料中沒有找到相關段落，將只用一般知識回答。")
-        self.answer_box.delete("1.0", "end")
+        self.q_count += 1
+        if self.answer_box.get("1.0", "end").strip():
+            self.answer_box.insert("end", "\n\n")
+        self.answer_box.insert("end", f"第 {self.q_count} 題：{' '.join(q.split())}\n", "title")
+        self.answer_box.see("end")
         self.refs.delete(0, "end")
         for c in chunks:
             self.refs.insert("end", f"{c.source}：{c.text[:60].replace(chr(10), ' ')}…")
