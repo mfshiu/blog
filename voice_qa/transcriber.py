@@ -10,7 +10,7 @@ MODEL_SIZES_MB = {"tiny": 75, "base": 145, "small": 480, "medium": 1500, "large-
 
 
 def transcribe(
-    path: str,
+    audio,  # 音檔路徑，或 16 kHz 單聲道 float32 numpy 陣列
     model_size: str = "small",
     language: str | None = "zh",
     log: Callable[[str], None] = lambda _m: None,
@@ -30,7 +30,7 @@ def transcribe(
 
     log("開始辨識語音…")
     segments, info = model.transcribe(
-        path, language=language, vad_filter=True, beam_size=5,
+        audio, language=language, vad_filter=True, beam_size=5,
         initial_prompt="以下是繁體中文的提問。" if language == "zh" else None,
     )
     if language is None:
