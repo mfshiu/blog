@@ -8,12 +8,13 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
+print("語音提問助理啟動中…", flush=True)
+
 import anthropic
 
 from answerer import answer
 from knowledge import KnowledgeBase
 from recorder import Recorder
-from transcriber import transcribe
 
 WHISPER_MODELS = ["tiny", "base", "small", "medium", "large-v3"]
 
@@ -191,6 +192,7 @@ class App(tk.Tk):
         lang = None if self.lang_var.get() == "自動" else self.lang_var.get()
 
         def work():
+            from transcriber import transcribe
             text = transcribe(self.audio_path, model_size=model, language=lang)
             self._post(self._set_question, text)
             self._post(self.status.set, "轉譯完成。" if text else "沒有辨識到語音內容。")
@@ -230,4 +232,10 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
-    App().mainloop()
+    app = App()
+    # macOS 上視窗有時開在終端機後面，先拉到最前面
+    app.lift()
+    app.attributes("-topmost", True)
+    app.after(500, lambda: app.attributes("-topmost", False))
+    print("視窗已開啟。", flush=True)
+    app.mainloop()
