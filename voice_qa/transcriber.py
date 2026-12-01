@@ -1,4 +1,6 @@
 """以 faster-whisper 在本機轉譯音訊（離線，不需 API 金鑰）。"""
+from __future__ import annotations
+
 # faster-whisper 載入很慢，延後到第一次轉譯時才 import，讓視窗能立刻開啟
 _model_cache: dict = {}
 

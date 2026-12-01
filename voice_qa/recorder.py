@@ -1,4 +1,6 @@
 """麥克風錄音：開始 / 停止，存成 16 kHz 單聲道 WAV。"""
+from __future__ import annotations
+
 import queue
 import threading
 

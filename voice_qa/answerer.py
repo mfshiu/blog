@@ -1,4 +1,6 @@
 """結合檢索到的資料段落，請 Claude 以繁體中文簡要回答。"""
+from __future__ import annotations
+
 from typing import Callable, Iterable
 
 import anthropic

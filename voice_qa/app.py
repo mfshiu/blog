@@ -232,6 +232,9 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
+    if tk.TkVersion < 8.6:
+        print(f"警告：目前的 Tk 版本是 {tk.TkVersion}，在 macOS 上可能出現空白或卡住的視窗。\n"
+              "請改用 python.org 下載的 Python 3.10 以上版本執行。", flush=True)
     app = App()
     # macOS 上視窗有時開在終端機後面，先拉到最前面
     app.lift()

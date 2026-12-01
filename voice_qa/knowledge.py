@@ -1,4 +1,6 @@
 """讀取資料夾內的檔案、切段，並以關鍵詞重疊度找出與問題最相關的段落。"""
+from __future__ import annotations
+
 import math
 import os
 import re
